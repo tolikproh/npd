@@ -134,9 +134,45 @@ func (c *Client) LoginByPhone(ctx context.Context, phone string, askCode func(ct
 	return c.VerifyPhoneLogin(ctx, phone, code, ch.ChallengeToken)
 }
 
-// RefreshAccessToken обновляет access-токен по refresh-токену.
+// RefreshAccessToken обновляет access-токен по сохранённому refresh-токену
+// (перевыпуск токена). Заголовок Authorization для этого запроса не требуется
+// — refresh-токен передаётся в теле запроса вместе с DeviceInfo.
 //
 // Эндпоинт: POST /api/v1/auth/token
+//
+// Формат запроса:
+//
+//	{
+//	  "refreshToken": "<jwt-refresh>",
+//	  "deviceInfo": {
+//	    "sourceDeviceId": "<deviceId>",
+//	    "sourceType":     "WEB",
+//	    "appVersion":     "1.0.0",
+//	    "metaDetails": { "userAgent": "<UA>" }
+//	  }
+//	}
+//
+// Формат ответа:
+//
+//	{
+//	  "refreshToken":          "<jwt-refresh>",   // может остаться прежним
+//	  "refreshTokenExpiresIn": null,              // обычно null (бессрочный)
+//	  "token":                 "<jwt-access>",    // новый access-токен
+//	  "tokenExpireIn":         "2026-04-26T12:02:47.556Z"
+//	}
+//
+// Поведение метода:
+//   - DeviceInfo (включая sourceDeviceId) берётся из текущего клиента и
+//     должен совпадать с тем, что использовался при первичной авторизации,
+//     иначе сервер вернёт ошибку.
+//   - Новый access-токен и время его жизни всегда обновляются в клиенте.
+//   - refreshToken и refreshTokenExpiresIn перезаписываются только если
+//     сервер прислал непустые значения — это позволяет ротации refresh
+//     работать прозрачно, не теряя действующий refresh при null-ответе.
+//   - После успешного обновления состояние сохраняется через persistEnv.
+//
+// Возможные ошибки: ErrNoRefreshToken — если refresh-токен отсутствует
+// в клиенте; HTTP/декодинг — пробрасываются как есть из транспорта.
 func (c *Client) RefreshAccessToken(ctx context.Context) (*Token, error) {
 	c.mu.RLock()
 	rt := ""
