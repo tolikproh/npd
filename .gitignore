@@ -1,0 +1,38 @@
+# Binaries
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test binary
+*.test
+
+# Output of `go tool cover`
+coverage.out
+coverage.html
+
+# Go workspace file
+go.work
+go.work.sum
+
+# Build output
+dist/
+bin/
+
+# Environment / secrets
+.env
+.env.*
+*.env
+.npd.env
+
+# Editor / IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
